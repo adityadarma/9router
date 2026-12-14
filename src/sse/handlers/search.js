@@ -14,7 +14,6 @@ import * as log from "../utils/logger.js";
 import { updateProviderCredentials, checkAndRefreshToken } from "../services/tokenRefresh.js";
 import { handleComboChat, getComboModelsFromData } from "open-sse/services/combo.js";
 import { getKeyAccessContext, enforceKeyAccessProvider } from "../services/keyAccess.js";
-import { enforceKeyLimits } from "../services/keyLimits.js";
 
 /**
  * Handle web search request for the SSE/Next.js server.
@@ -78,10 +77,6 @@ export async function handleSearch(request) {
   // restricted key needs the provider id (or the combo) on its list.
   const keyAccessDenied = await enforceKeyAccessProvider(await getKeyAccessContext(request), providerInput, comboModels);
   if (keyAccessDenied) return keyAccessDenied;
-
-  // Enforce a known key's expiry and token limit.
-  const keyLimitDenied = await enforceKeyLimits(request, providerInput);
-  if (keyLimitDenied) return keyLimitDenied;
   if (comboModels) {
     const comboStrategies = settings.comboStrategies || {};
     const comboStrategy = comboStrategies[providerInput]?.fallbackStrategy || settings.comboStrategy || "fallback";

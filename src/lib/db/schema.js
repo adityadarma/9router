@@ -83,15 +83,18 @@ export const TABLES = {
       machineId: "TEXT",
       isActive: "INTEGER DEFAULT 1",
       createdAt: "TEXT NOT NULL",
-      tokenLimit: "INTEGER",
-      expiresAt: "TEXT",
-      tokensUsed: "INTEGER DEFAULT 0",
       // Last time this key was seen on an incoming request (ISO string, null = never).
       lastUsedAt: "TEXT",
       // Per-key access control. Additive columns, picked up by
       // syncSchemaFromTables() on boot; existing rows read as unrestricted (0).
       accessRestricted: "INTEGER DEFAULT 0",
       accessAllow: "TEXT",
+      note: "TEXT",
+      // Per-key usage limit (USD or tokens per reset period) + expiry; null = none.
+      limitType: "TEXT",
+      limitValue: "REAL",
+      limitReset: "TEXT",
+      expiresAt: "TEXT",
     },
     indexes: ["CREATE INDEX IF NOT EXISTS idx_ak_key ON apiKeys(key)"],
   },
@@ -142,6 +145,7 @@ export const TABLES = {
       "CREATE INDEX IF NOT EXISTS idx_uh_model ON usageHistory(model)",
       "CREATE INDEX IF NOT EXISTS idx_uh_conn ON usageHistory(connectionId)",
       "CREATE INDEX IF NOT EXISTS idx_uh_reqdetail ON usageHistory(requestDetailId)",
+      "CREATE INDEX IF NOT EXISTS idx_uh_key_ts ON usageHistory(apiKey, timestamp)",
     ],
   },
   usageDaily: {

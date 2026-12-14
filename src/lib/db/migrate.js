@@ -108,6 +108,18 @@ function syncSchemaFromTables(adapter) {
   }
 }
 
+// Older builds stored a lifetime token cap in apiKeys.tokenLimit. Carry it over
+// as a "never resets" token limit so those keys stay capped. The column is left
+// in place (SQLite cannot drop it cheaply) and is no longer read.
+function migrateLegacyTokenLimits(adapter) {
+  const cols = new Set(adapter.all(`PRAGMA table_info(apiKeys)`).map((r) => r.name));
+  if (!cols.has("tokenLimit")) return;
+  adapter.run(
+    `UPDATE apiKeys SET limitType = 'tokens', limitValue = tokenLimit, limitReset = 'never'
+     WHERE tokenLimit > 0 AND limitType IS NULL`
+  );
+}
+
 // ─── Legacy JSON import (one-time) ───────────────────────────────────────
 function importLegacyMain(adapter, data) {
   if (!data || typeof data !== "object") return;
@@ -142,8 +154,8 @@ function importLegacyMain(adapter, data) {
 
   importWithAssertion(adapter, "apiKeys", data.apiKeys || [], (k) => {
     adapter.run(
-      `INSERT OR REPLACE INTO apiKeys(id, key, name, machineId, isActive, createdAt, tokenLimit, expiresAt, tokensUsed, lastUsedAt) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [k.id, k.key, k.name || null, k.machineId || null, k.isActive === false ? 0 : 1, k.createdAt || new Date().toISOString(), k.tokenLimit != null ? Number(k.tokenLimit) : null, k.expiresAt || null, k.tokensUsed != null ? Number(k.tokensUsed) : 0, k.lastUsedAt || null]
+      `INSERT OR REPLACE INTO apiKeys(id, key, name, machineId, isActive, createdAt, expiresAt, lastUsedAt) VALUES(?, ?, ?, ?, ?, ?, ?, ?)`,
+      [k.id, k.key, k.name || null, k.machineId || null, k.isActive === false ? 0 : 1, k.createdAt || new Date().toISOString(), k.expiresAt || null, k.lastUsedAt || null]
     );
   }, (k) => ({ id: k.id ?? null, name: k.name ?? null }));
 
@@ -248,6 +260,7 @@ export async function runMigrationOnce(adapter) {
 
   // 2. Additive sync (auto add missing columns/indexes declared in TABLES)
   syncSchemaFromTables(adapter);
+  migrateLegacyTokenLimits(adapter);
 
   // Stamp the schema version we just reached so future boots skip re-backup.
   setMetaSync(adapter, "backupSchemaVersion", SCHEMA_VERSION);

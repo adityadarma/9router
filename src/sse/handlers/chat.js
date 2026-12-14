@@ -5,9 +5,8 @@ import {
   markAccountUnavailable,
   clearAccountError,
   extractApiKey,
-  checkApiKey,
+  isValidApiKey,
 } from "../services/auth.js";
-import { enforceKeyLimits, apiKeyDeniedResponse } from "../services/keyLimits.js";
 import { handleAntigravityQuotaError, clearAntigravityStrikes } from "../services/antigravityQuota.js";
 import { getSettings } from "@/lib/localDb";
 import { getModelInfo, getComboModels } from "../services/model.js";
@@ -83,10 +82,10 @@ export async function handleChat(request, clientRawRequest = null) {
       log.warn("AUTH", "Missing API key (requireApiKey=true)");
       return errorResponse(HTTP_STATUS.UNAUTHORIZED, "Missing API key");
     }
-    const { valid, reason } = await checkApiKey(apiKey);
+    const valid = await isValidApiKey(apiKey);
     if (!valid) {
-      log.warn("AUTH", `API key rejected (requireApiKey=true): ${reason}`);
-      return apiKeyDeniedResponse(reason);
+      log.warn("AUTH", "Invalid API key (requireApiKey=true)");
+      return errorResponse(HTTP_STATUS.UNAUTHORIZED, "Invalid API key");
     }
   }
 
@@ -94,11 +93,6 @@ export async function handleChat(request, clientRawRequest = null) {
     log.warn("CHAT", "Missing model");
     return errorResponse(HTTP_STATUS.BAD_REQUEST, "Missing model");
   }
-
-  // A known key's expiry and token limit apply
-  // regardless of requireApiKey. Unknown keys and no-key requests are unaffected.
-  const keyLimitDenied = await enforceKeyLimits(request);
-  if (keyLimitDenied) return keyLimitDenied;
 
   // Per-key access control: a restricted key may call only its listed combos and
   // models. Checked once on the requested target, before bypass, combo expansion

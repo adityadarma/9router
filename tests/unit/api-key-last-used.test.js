@@ -1,6 +1,7 @@
 // API key "last used" tracking — verifies the lastUsedAt column is created by
 // schema auto-sync, defaults to null, is stamped by request usage recording,
-// and survives unrelated key updates.
+// and survives unrelated key updates. Also covers carrying a legacy tokenLimit
+// column over into the per-key limit.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -42,7 +43,7 @@ describe("API key lastUsedAt", () => {
     expect(fetched.lastUsedAt).toBe(when);
   });
 
-  it("recording request usage stamps lastUsedAt and accrues tokens", async () => {
+  it("recording request usage stamps lastUsedAt", async () => {
     const created = await db.createApiKey("used", "machine-1");
     const ts = "2026-08-02T12:30:00.000Z";
 
@@ -58,7 +59,6 @@ describe("API key lastUsedAt", () => {
 
     const fetched = await db.getApiKeyById(created.id);
     expect(fetched.lastUsedAt).toBe(ts);
-    expect(fetched.tokensUsed).toBe(42);
   });
 
   it("stamps lastUsedAt even when a request consumed zero tokens", async () => {
@@ -77,7 +77,6 @@ describe("API key lastUsedAt", () => {
 
     const fetched = await db.getApiKeyById(created.id);
     expect(fetched.lastUsedAt).toBe(ts);
-    expect(fetched.tokensUsed).toBe(0);
   });
 
   it("only the key that made the request is stamped", async () => {
@@ -96,13 +95,13 @@ describe("API key lastUsedAt", () => {
     await db.touchApiKeyUsed(created.key, when);
 
     const updated = await db.updateApiKey(created.id, {
-      tokenLimit: 1000,
+      note: "renamed",
     });
     expect(updated.lastUsedAt).toBe(when);
 
     const fetched = await db.getApiKeyById(created.id);
     expect(fetched.lastUsedAt).toBe(when);
-    expect(fetched.tokenLimit).toBe(1000);
+    expect(fetched.note).toBe("renamed");
   });
 
   it("touchApiKeyUsed is a no-op for unknown or empty keys", async () => {
@@ -136,7 +135,7 @@ describe("API key lastUsedAt", () => {
       `CREATE TABLE apiKeys (id TEXT PRIMARY KEY, key TEXT UNIQUE NOT NULL, name TEXT, machineId TEXT, isActive INTEGER DEFAULT 1, createdAt TEXT NOT NULL, tokenLimit INTEGER, expiresAt TEXT, tokensUsed INTEGER DEFAULT 0)`
     );
     seed.exec(
-      `INSERT INTO apiKeys(id, key, name, machineId, isActive, createdAt, tokensUsed) VALUES('old-1', 'sk-legacy', 'Legacy Key', 'm1', 1, '2026-01-01T00:00:00.000Z', 12345)`
+      `INSERT INTO apiKeys(id, key, name, machineId, isActive, createdAt, tokenLimit, tokensUsed) VALUES('old-1', 'sk-legacy', 'Legacy Key', 'm1', 1, '2026-01-01T00:00:00.000Z', 5000, 12345)`
     );
     seed.close();
 
@@ -153,7 +152,8 @@ describe("API key lastUsedAt", () => {
       const key = await upgraded.getApiKeyById("old-1");
       expect(key).toBeTruthy();
       expect(key.name).toBe("Legacy Key");
-      expect(key.tokensUsed).toBe(12345);
+      // The legacy lifetime token cap becomes a never-resetting token limit.
+      expect(key.limit).toEqual({ type: "tokens", value: 5000, reset: "never" });
       // Column added, defaulting to "never used" rather than a bogus date.
       expect(key.lastUsedAt).toBe(null);
 
