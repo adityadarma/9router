@@ -288,6 +288,12 @@ function extractKiroGptEffortLevel(body) {
   return null;
 }
 
+function kiroModelRequiresAdaptiveThinking(model) {
+  const v = parseClaudeVersion(model);
+  if (!v) return false;
+  return v.major >= 5 || (v.major === 4 && v.minor !== null && v.minor >= 7 && v.minor < 1000);
+}
+
 export function buildKiroAdditionalModelRequestFields(body, effortPath = "output_config", model) {
   const effort = effortPath === "reasoning"
     ? extractKiroGptEffortLevel(body)
@@ -305,6 +311,12 @@ export function buildKiroAdditionalModelRequestFields(body, effortPath = "output
     };
   }
   // Kiro streams reasoning for OpenAI callers only with an enabled budget.
+  if (kiroModelRequiresAdaptiveThinking(model)) {
+    return {
+      thinking: { type: "adaptive", display: "summarized" },
+      output_config: { effort },
+    };
+  }
   const budget = resolveKiroThinkingBudget(body);
   return {
     thinking: {

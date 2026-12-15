@@ -11,11 +11,22 @@ import {
 // `thinking: adaptive` or `output_config.effort`, so the effort tier has to be
 // expressed as an enabled budget to reach the client at all.
 describe("Kiro additionalModelRequestFields: effort becomes a thinking budget", () => {
-  it("expresses the Claude effort tier as an enabled budget", () => {
+  it("sends adaptive thinking for adaptive-only models", () => {
     const fields = buildKiroAdditionalModelRequestFields(
       { reasoning_effort: "high" },
       "output_config",
       "claude-opus-5.5",
+    );
+
+    expect(fields.thinking.type).toBe("adaptive");
+    expect(fields.output_config).toEqual({ effort: "high" });
+  });
+
+  it("expresses the Claude effort tier as an enabled budget on 4.6", () => {
+    const fields = buildKiroAdditionalModelRequestFields(
+      { reasoning_effort: "high" },
+      "output_config",
+      "claude-opus-4.6",
     );
 
     expect(fields.thinking.type).toBe("enabled");
@@ -27,7 +38,7 @@ describe("Kiro additionalModelRequestFields: effort becomes a thinking budget", 
     const fields = buildKiroAdditionalModelRequestFields(
       { reasoning_effort: "max" },
       "output_config",
-      "claude-opus-5.5",
+      "claude-opus-4.6",
     );
 
     expect(fields.thinking.budget_tokens).toBe(KIRO_THINKING_BUDGET_MAX);
