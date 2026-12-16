@@ -14,6 +14,23 @@ RUN if [ "$ALPINE_MIRROR" != "dl-cdn.alpinelinux.org" ]; then \
       sed -i "s|dl-cdn.alpinelinux.org|${ALPINE_MIRROR}|g" /etc/apk/repositories; \
     fi
 
+# Same static ffmpeg build the portable release bundles ship (ffmpeg-static).
+# Used by Codex transcription and local-device TTS (needs libmp3lame).
+FROM base AS ffmpeg
+ARG NPM_REGISTRY
+ARG FFMPEG_STATIC_VERSION=5.3.0
+RUN mkdir -p /opt/ffmpeg-src /opt/ffmpeg && cd /opt/ffmpeg-src && \
+    npm init -y >/dev/null && \
+    npm install --no-save --no-audit --no-fund \
+      --registry="${NPM_REGISTRY}" \
+      --fetch-retries=5 \
+      --fetch-retry-mintimeout=10000 \
+      --fetch-retry-maxtimeout=120000 \
+      "ffmpeg-static@${FFMPEG_STATIC_VERSION}" && \
+    cp node_modules/ffmpeg-static/ffmpeg /opt/ffmpeg/ffmpeg && \
+    cp node_modules/ffmpeg-static/ffmpeg.LICENSE node_modules/ffmpeg-static/ffmpeg.README /opt/ffmpeg/ && \
+    /opt/ffmpeg/ffmpeg -hide_banner -encoders 2>/dev/null | grep -q libmp3lame
+
 FROM base AS builder
 ARG NPM_REGISTRY
 
@@ -93,9 +110,12 @@ RUN mkdir -p /app/data && chown -R node:node /app && \
   mkdir -p /app/data-home && chown node:node /app/data-home && \
   ln -sf /app/data-home /root/.9router 2>/dev/null || true
 
+COPY --from=ffmpeg /opt/ffmpeg/ffmpeg /usr/local/bin/ffmpeg
+COPY --from=ffmpeg /opt/ffmpeg/ffmpeg.LICENSE /opt/ffmpeg/ffmpeg.README /usr/local/share/ffmpeg/
+
 # Avoid a full distribution upgrade in the runtime image. It makes builds less
 # reproducible and is unrelated to installing the runtime entrypoint helper.
-RUN apk add --no-cache su-exec ffmpeg && \
+RUN apk add --no-cache su-exec && \
   printf '#!/bin/sh\nchown -R node:node /app/data /app/data-home 2>/dev/null\nexec su-exec node "$@"\n' > /entrypoint.sh && \
   chmod +x /entrypoint.sh
 
