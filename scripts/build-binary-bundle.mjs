@@ -79,8 +79,10 @@ try {
   const ffmpegPackageDir = join(lazyDir, "node_modules", "ffmpeg-static");
   copy(ffmpegSource, join(stage, "runtime", ffmpegName));
   if (!isWindows) chmodSync(join(stage, "runtime", ffmpegName), 0o755);
-  for (const file of ["ffmpeg.LICENSE", "ffmpeg.README"]) {
-    copy(join(ffmpegPackageDir, file), join(stage, "runtime", file));
+  // ffmpeg-static names these "<binary path>.LICENSE", so on Windows they are
+  // ffmpeg.exe.LICENSE. Ship them under one name on every platform.
+  for (const ext of ["LICENSE", "README"]) {
+    copy(`${ffmpegSource}.${ext}`, join(stage, "runtime", `ffmpeg.${ext}`));
   }
 
   rmSync(ffmpegPackageDir, { recursive: true, force: true });
