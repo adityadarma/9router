@@ -18,15 +18,24 @@ export function KeyLimitBadge({ status }) {
   );
 }
 
-export function KeyLimitMeter({ status }) {
-  if (!status) return null;
-  const { limit, used, ratio, resetsAt, expiresAt, expired } = status;
+export function KeyLimitMeter({ status, monthlyTokens }) {
+  const showMonthly = !status?.limit && typeof monthlyTokens === "number";
+  if (!status && !showMonthly) return null;
+  const { limit, used, ratio, resetsAt, expiresAt, expired } = status || {};
   const pct = limit ? Math.min(100, Math.round(ratio * 100)) : 0;
   const barColor = !limit ? "" : ratio >= 1 ? "bg-red-500" : ratio >= KEY_LIMIT_WARN_RATIO ? "bg-amber-500" : "bg-primary";
   const resetLabel = limit && (resetsAt ? `resets ${fmtDate(resetsAt)}` : KEY_LIMIT_RESETS.find((r) => r.value === limit.reset)?.per);
 
   return (
     <>
+      {showMonthly && (
+        <span
+          className="text-xs tabular-nums text-text-muted"
+          title={`${monthlyTokens.toLocaleString()} tokens used this month. Resets on the 1st.`}
+        >
+          {formatLimitAmount("tokens", monthlyTokens)} used · this month
+        </span>
+      )}
       {limit && (
         <div
           className="flex items-center gap-2 text-xs text-text-muted"
@@ -67,4 +76,4 @@ const statusShape = PropTypes.shape({
   resetsAt: PropTypes.string,
 });
 KeyLimitBadge.propTypes = { status: statusShape };
-KeyLimitMeter.propTypes = { status: statusShape };
+KeyLimitMeter.propTypes = { status: statusShape, monthlyTokens: PropTypes.number };

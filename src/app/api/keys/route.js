@@ -10,10 +10,15 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   try {
     const keys = await getApiKeys();
-    // Current-period usage for the dashboard meter; only keys with a limit/expiry.
+    // Limited keys: usage in the limit's own period, for the meter.
+    // Unlimited keys: tokens used this calendar month (resets on the 1st).
     for (const k of keys) {
-      const usage = k.limit ? await getApiKeyPeriodUsage(k.key, k.limit.reset) : null;
-      k.limitStatus = keyLimitStatus(k, usage);
+      if (k.limit) {
+        k.limitStatus = keyLimitStatus(k, await getApiKeyPeriodUsage(k.key, k.limit.reset));
+      } else {
+        k.limitStatus = keyLimitStatus(k, null);
+        k.monthlyTokens = (await getApiKeyPeriodUsage(k.key, "monthly")).tokens;
+      }
     }
     return NextResponse.json({ keys });
   } catch (error) {

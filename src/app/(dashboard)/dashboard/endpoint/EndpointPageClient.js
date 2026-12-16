@@ -1203,7 +1203,7 @@ export default function APIPageClient({ machineId }) {
                   </span>
                   <KeyAccessSummary access={key.access} onEdit={() => handleEditKey(key)} />
 
-                  <KeyLimitMeter status={key.limitStatus} />
+                  <KeyLimitMeter status={key.limitStatus} monthlyTokens={key.monthlyTokens} />
                 </div>
               </div>
             ))}
