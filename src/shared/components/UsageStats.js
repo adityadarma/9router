@@ -15,6 +15,7 @@ import Card from "./Card";
 import { Skeleton } from "./Loading";
 import OverviewCardsBase from "@/app/(dashboard)/dashboard/usage/components/OverviewCards";
 import UsageTableBase, { fmt, fmtTime } from "@/app/(dashboard)/dashboard/usage/components/UsageTable";
+import { loadUsagePeriod } from "@/shared/utils/usagePeriod";
 import { buildUsageGroups } from "@/shared/utils/usageGrouping";
 import dynamic from "next/dynamic";
 const TOPOLOGY_SKELETON_NODES = [
@@ -475,21 +476,17 @@ export default function UsageStats({ period: periodProp, setPeriod: setPeriodPro
       }
     }
 
-    return fetch(`/api/usage/stats?period=${period}`)
-      .then((r) => r.ok ? r.json() : null)
-      .then((data) => {
-        if (data) {
-          hasLoadedStats.current = true;
-          setPeriodStats(data);
-        }
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (!silent) {
-          setLoading(false);
-          setFetching(false);
-        }
-      });
+    return loadUsagePeriod(period, (data) => {
+      if (data) {
+        hasLoadedStats.current = true;
+        setPeriodStats(data);
+      }
+    }, () => {
+      if (!silent) {
+        setLoading(false);
+        setFetching(false);
+      }
+    });
   }, [period]);
 
   // Keep a stable handle so the SSE effect can refresh without resubscribing.

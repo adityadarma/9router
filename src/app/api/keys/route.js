@@ -2,12 +2,15 @@ import { NextResponse } from "next/server";
 import { getApiKeys, createApiKey } from "@/lib/localDb";
 import { getApiKeyPeriodUsage } from "@/lib/db/index.js";
 import { getConsistentMachineId } from "@/shared/utils/machineId";
+import { requireDashboardApiAccess } from "@/dashboardGuard";
 import { keyLimitStatus, validateKeyLimitInput } from "@/shared/utils/keyLimits.js";
 
 export const dynamic = "force-dynamic";
 
 // GET /api/keys - List API keys
-export async function GET() {
+export async function GET(request) {
+  const denied = await requireDashboardApiAccess(request);
+  if (denied) return denied;
   try {
     const keys = await getApiKeys();
     // Limited keys: usage in the limit's own period, for the meter.
@@ -29,6 +32,8 @@ export async function GET() {
 
 // POST /api/keys - Create new API key
 export async function POST(request) {
+  const denied = await requireDashboardApiAccess(request);
+  if (denied) return denied;
   try {
     const body = await request.json();
     const { name } = body;
